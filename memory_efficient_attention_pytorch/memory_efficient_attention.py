@@ -12,7 +12,7 @@ def exists(val):
     return val is not None
 
 def default(val, d):
-    return val if exists(val) else d
+    pass
 
 # regular attention
 
@@ -52,33 +52,7 @@ def attention(
 # memory efficient attention
 
 def summarize_qkv_chunk(q, k, v, mask, attn_bias_chunk, causal, qk_start_indices, dropout):
-    q_start_index, k_start_index, q_chunk_size, k_chunk_size, device = *qk_start_indices, q.shape[-2], k.shape[-2], q.device
-
-    weight = einsum('b h i d, b h j d -> b h i j', q, k)
-
-    if exists(attn_bias_chunk):
-        weight = weight + attn_bias_chunk
-
-    mask_value = -torch.finfo(weight.dtype).max
-
-    if exists(mask):
-        mask = rearrange(mask, 'b j -> b 1 1 j')
-        weight = weight.masked_fill(~mask, mask_value)
-
-    if causal and q_start_index < (k_start_index + k_chunk_size - 1):
-        causal_mask = torch.ones((q_chunk_size, k_chunk_size), dtype = torch.bool, device = device).triu(q_start_index - k_start_index + 1)
-        weight = weight.masked_fill(causal_mask, mask_value)
-
-    weight_max = weight.amax(dim = -1, keepdim = True).detach()
-    weight = weight - weight_max
-
-    exp_weight = weight.exp()
-
-    exp_weight = F.dropout(exp_weight, p = dropout)
-
-    weighted_value = einsum('b h i j, b h j d -> b h i d', exp_weight, v)
-
-    return exp_weight.sum(dim = -1), weighted_value, rearrange(weight_max, '... 1 -> ...')
+    pass
 
 checkpointed_summarize_qkv_chunk = partial(checkpoint, summarize_qkv_chunk)
 
@@ -206,22 +180,4 @@ class Attention(nn.Module):
         q_bucket_size = None,
         k_bucket_size = None,
     ):
-        memory_efficient = default(memory_efficient, self.memory_efficient)
-        q_bucket_size = default(q_bucket_size, self.q_bucket_size)
-        k_bucket_size = default(k_bucket_size, self.k_bucket_size)
-
-        h = self.heads
-        context = default(context, x)
-
-        q = self.to_q(x)
-        k, v = self.to_kv(context).chunk(2, dim = -1)
-
-        q, k, v = map(lambda t: rearrange(t, 'b n (h d) -> b h n d', h = h), (q, k, v))
-
-        attn_fn = attention if not memory_efficient else memory_efficient_attention
-
-        out = attn_fn(q, k, v, mask = mask, attn_bias = attn_bias, causal = self.causal, q_bucket_size = q_bucket_size, 
-                    k_bucket_size = k_bucket_size, dropout = self.dropout, training = self.training)
-
-        out = rearrange(out, 'b h n d -> b n (h d)')
-        return self.to_out(out)
+        pass
